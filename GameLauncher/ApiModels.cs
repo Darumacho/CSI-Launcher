@@ -303,6 +303,11 @@ namespace GameLauncher
         public string Token { get; set; }
     }
 
+    class ErrorResponse
+    {
+        public string Error { get; set; }
+    }
+
     class Achievement
     {
         public int GameId { get; set; }

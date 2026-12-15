@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -51,6 +52,12 @@ namespace GameLauncher
                     ? (items.Count == 0 ? "Aucune sauvegarde cloud pour ce jeu." : "")
                     : "Aucun abonnement actif : l'envoi est désactivé, mais tu gardes l'accès à tes sauvegardes déjà stockées.";
             }
+            catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                StatusText.Foreground = Brushes.OrangeRed;
+                StatusText.Text = "Session expirée, reconnecte-toi au launcher.";
+                UploadButton.IsEnabled = false;
+            }
             catch (Exception ex)
             {
                 StatusText.Foreground = Brushes.OrangeRed;
@@ -85,6 +92,11 @@ namespace GameLauncher
                 await ApiService.UploadCloudSaveAsync(_token, tempZip, _gameSlug, label);
                 StatusText.Text = "Sauvegarde envoyée avec succès.";
                 await LoadSavesAsync();
+            }
+            catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                StatusText.Foreground = Brushes.OrangeRed;
+                StatusText.Text = "Session expirée, reconnecte-toi au launcher.";
             }
             catch (Exception ex)
             {
@@ -131,6 +143,11 @@ namespace GameLauncher
                 StatusText.Foreground = Brushes.White;
                 StatusText.Text = $"{result.Count} sauvegarde(s) restaurée(s) avec succès.";
             }
+            catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                StatusText.Foreground = Brushes.OrangeRed;
+                StatusText.Text = "Session expirée, reconnecte-toi au launcher.";
+            }
             catch (Exception ex)
             {
                 StatusText.Foreground = Brushes.OrangeRed;
@@ -155,6 +172,11 @@ namespace GameLauncher
                 StatusText.Foreground = Brushes.White;
                 StatusText.Text = "Sauvegarde supprimée.";
                 await LoadSavesAsync();
+            }
+            catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                StatusText.Foreground = Brushes.OrangeRed;
+                StatusText.Text = "Session expirée, reconnecte-toi au launcher.";
             }
             catch (Exception ex)
             {

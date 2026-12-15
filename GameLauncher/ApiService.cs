@@ -1,13 +1,24 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace GameLauncher
 {
+    class ApiException : Exception
+    {
+        public HttpStatusCode StatusCode { get; }
+        public ApiException(HttpStatusCode statusCode, string message) : base(message)
+        {
+            StatusCode = statusCode;
+        }
+    }
+
     static class ApiService
     {
         private static readonly HttpClient _http = new();
@@ -19,16 +30,55 @@ namespace GameLauncher
             NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString
         };
 
+        private static string ExtractErrorMessage(string json, HttpStatusCode statusCode)
+        {
+            string message = null;
+            try { message = JsonSerializer.Deserialize<ErrorResponse>(json, _jsonOptions)?.Error; }
+            catch { /* réponse d'erreur non-JSON */ }
+            return string.IsNullOrEmpty(message) ? $"Erreur serveur ({(int)statusCode})." : message;
+        }
+
+        private static void EnsureSuccess(HttpResponseMessage response, string json)
+        {
+            if (!response.IsSuccessStatusCode)
+                throw new ApiException(response.StatusCode, ExtractErrorMessage(json, response.StatusCode));
+        }
+
+        private static HttpRequestMessage AuthenticatedRequest(HttpMethod method, string token, string url, HttpContent content = null)
+        {
+            var request = new HttpRequestMessage(method, url) { Content = content };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return request;
+        }
+
         private static async Task<T> GetAsync<T>(string url)
         {
-            string json = await _http.GetStringAsync(url);
+            var response = await _http.GetAsync(url);
+            string json = await response.Content.ReadAsStringAsync();
+            EnsureSuccess(response, json);
             return JsonSerializer.Deserialize<T>(json, _jsonOptions);
+        }
+
+        private static async Task<T> GetAuthenticatedAsync<T>(string token, string url)
+        {
+            var response = await _http.SendAsync(AuthenticatedRequest(HttpMethod.Get, token, url));
+            string json = await response.Content.ReadAsStringAsync();
+            EnsureSuccess(response, json);
+            return JsonSerializer.Deserialize<T>(json, _jsonOptions);
+        }
+
+        private static async Task SendAuthenticatedAsync(HttpMethod method, string token, string url, HttpContent content = null)
+        {
+            var response = await _http.SendAsync(AuthenticatedRequest(method, token, url, content));
+            string json = await response.Content.ReadAsStringAsync();
+            EnsureSuccess(response, json);
         }
 
         private static async Task<TResult> PostAsync<TResult>(string url, object body)
         {
             var response = await _http.PostAsJsonAsync(url, body);
             string json = await response.Content.ReadAsStringAsync();
+            EnsureSuccess(response, json);
             return JsonSerializer.Deserialize<TResult>(json, _jsonOptions);
         }
 
@@ -74,193 +124,80 @@ namespace GameLauncher
         public static Task<List<AchievementCatalogEntry>> GetAchievementsCatalogAsync(int gameId)
             => GetAsync<List<AchievementCatalogEntry>>($"{BaseUrl}/achievements?gameId={gameId}");
 
-        public static async Task<List<Badge>> GetMyBadgesAsync(string token)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/player/me/badges");
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            var response = await _http.SendAsync(request);
-            string json = await response.Content.ReadAsStringAsync();
-            return JsonSerializer.Deserialize<List<Badge>>(json, _jsonOptions);
-        }
+        public static Task<List<Badge>> GetMyBadgesAsync(string token)
+            => GetAuthenticatedAsync<List<Badge>>(token, $"{BaseUrl}/player/me/badges");
 
-        public static async Task<List<PlayerCharacter>> GetMyCharactersAsync(string token)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/player/me/characters");
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            var response = await _http.SendAsync(request);
-            string json = await response.Content.ReadAsStringAsync();
-            return JsonSerializer.Deserialize<List<PlayerCharacter>>(json, _jsonOptions);
-        }
+        public static Task<List<PlayerCharacter>> GetMyCharactersAsync(string token)
+            => GetAuthenticatedAsync<List<PlayerCharacter>>(token, $"{BaseUrl}/player/me/characters");
 
-        public static async Task<CharacterDetail> GetMyCharacterDetailAsync(string token, int id)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/player/me/characters/{id}");
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            var response = await _http.SendAsync(request);
-            string json = await response.Content.ReadAsStringAsync();
-            return JsonSerializer.Deserialize<CharacterDetail>(json, _jsonOptions);
-        }
+        public static Task<CharacterDetail> GetMyCharacterDetailAsync(string token, int id)
+            => GetAuthenticatedAsync<CharacterDetail>(token, $"{BaseUrl}/player/me/characters/{id}");
 
-        public static async Task<InventoryResponse> GetMyInventoryAsync(string token)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/player/me/inventory");
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            var response = await _http.SendAsync(request);
-            string json = await response.Content.ReadAsStringAsync();
-            return JsonSerializer.Deserialize<InventoryResponse>(json, _jsonOptions);
-        }
+        public static Task<InventoryResponse> GetMyInventoryAsync(string token)
+            => GetAuthenticatedAsync<InventoryResponse>(token, $"{BaseUrl}/player/me/inventory");
 
-        public static async Task<NotificationsResponse> GetMyNotificationsAsync(string token)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/player/me/notifications");
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            var response = await _http.SendAsync(request);
-            string json = await response.Content.ReadAsStringAsync();
-            return JsonSerializer.Deserialize<NotificationsResponse>(json, _jsonOptions);
-        }
+        public static Task<NotificationsResponse> GetMyNotificationsAsync(string token)
+            => GetAuthenticatedAsync<NotificationsResponse>(token, $"{BaseUrl}/player/me/notifications");
 
-        public static async Task MarkNotificationsReadAsync(string token)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}/player/me/notifications/read-all");
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            await _http.SendAsync(request);
-        }
+        public static Task MarkNotificationsReadAsync(string token)
+            => SendAuthenticatedAsync(HttpMethod.Post, token, $"{BaseUrl}/player/me/notifications/read-all");
 
-        public static async Task<List<ConversationPreview>> GetMyMessagesAsync(string token)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/player/me/messages");
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            var response = await _http.SendAsync(request);
-            string json = await response.Content.ReadAsStringAsync();
-            return JsonSerializer.Deserialize<List<ConversationPreview>>(json, _jsonOptions);
-        }
+        public static Task<List<ConversationPreview>> GetMyMessagesAsync(string token)
+            => GetAuthenticatedAsync<List<ConversationPreview>>(token, $"{BaseUrl}/player/me/messages");
 
-        public static async Task<List<PlayerSearchResult>> SearchPlayersAsync(string token, string query)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/players/search?q={Uri.EscapeDataString(query)}");
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            var response = await _http.SendAsync(request);
-            string json = await response.Content.ReadAsStringAsync();
-            return JsonSerializer.Deserialize<List<PlayerSearchResult>>(json, _jsonOptions);
-        }
+        public static Task<List<PlayerSearchResult>> SearchPlayersAsync(string token, string query)
+            => GetAuthenticatedAsync<List<PlayerSearchResult>>(token, $"{BaseUrl}/players/search?q={Uri.EscapeDataString(query)}");
 
-        public static async Task<ConversationHistory> GetConversationAsync(string token, int otherId)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/player/me/messages/{otherId}");
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            var response = await _http.SendAsync(request);
-            string json = await response.Content.ReadAsStringAsync();
-            return JsonSerializer.Deserialize<ConversationHistory>(json, _jsonOptions);
-        }
+        public static Task<ConversationHistory> GetConversationAsync(string token, int otherId)
+            => GetAuthenticatedAsync<ConversationHistory>(token, $"{BaseUrl}/player/me/messages/{otherId}");
 
-        public static async Task SendMessageAsync(string token, int otherId, string content)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}/player/me/messages/{otherId}")
-            {
-                Content = JsonContent.Create(new { content })
-            };
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            var response = await _http.SendAsync(request);
-            if (!response.IsSuccessStatusCode)
-                throw new InvalidOperationException(await ExtractErrorAsync(response));
-        }
+        public static Task SendMessageAsync(string token, int otherId, string content)
+            => SendAuthenticatedAsync(HttpMethod.Post, token, $"{BaseUrl}/player/me/messages/{otherId}", JsonContent.Create(new { content }));
 
-        public static async Task<VaultResponse> GetMyVaultAsync(string token)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/player/me/vault");
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            var response = await _http.SendAsync(request);
-            string json = await response.Content.ReadAsStringAsync();
-            return JsonSerializer.Deserialize<VaultResponse>(json, _jsonOptions);
-        }
+        public static Task<VaultResponse> GetMyVaultAsync(string token)
+            => GetAuthenticatedAsync<VaultResponse>(token, $"{BaseUrl}/player/me/vault");
 
-        public static async Task<BankResponse> GetMyBankAsync(string token)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/player/me/bank");
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            var response = await _http.SendAsync(request);
-            string json = await response.Content.ReadAsStringAsync();
-            return JsonSerializer.Deserialize<BankResponse>(json, _jsonOptions);
-        }
+        public static Task<BankResponse> GetMyBankAsync(string token)
+            => GetAuthenticatedAsync<BankResponse>(token, $"{BaseUrl}/player/me/bank");
 
-        public static async Task<PlayerProfile> GetMyProfileAsync(string token)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/player/me");
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            var response = await _http.SendAsync(request);
-            string json = await response.Content.ReadAsStringAsync();
-            return JsonSerializer.Deserialize<PlayerProfile>(json, _jsonOptions);
-        }
+        public static Task<PlayerProfile> GetMyProfileAsync(string token)
+            => GetAuthenticatedAsync<PlayerProfile>(token, $"{BaseUrl}/player/me");
 
-        public static async Task<SubscriptionInfo> GetMySubscriptionAsync(string token)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/player/me/subscription");
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            var response = await _http.SendAsync(request);
-            string json = await response.Content.ReadAsStringAsync();
-            return JsonSerializer.Deserialize<SubscriptionInfo>(json, _jsonOptions);
-        }
+        public static Task<SubscriptionInfo> GetMySubscriptionAsync(string token)
+            => GetAuthenticatedAsync<SubscriptionInfo>(token, $"{BaseUrl}/player/me/subscription");
 
         public static Task<UnlockAchievementResponse> UnlockAchievementAsync(string token, int gameId, int achievementId)
             => PostAsync<UnlockAchievementResponse>($"{BaseUrl}/achievements/unlock", new { token, gameId, achievementId });
 
-        public static async Task<CloudSavesResponse> GetCloudSavesAsync(string token)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/cloud-saves");
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            var response = await _http.SendAsync(request);
-            string json = await response.Content.ReadAsStringAsync();
-            return JsonSerializer.Deserialize<CloudSavesResponse>(json, _jsonOptions);
-        }
+        public static Task<CloudSavesResponse> GetCloudSavesAsync(string token)
+            => GetAuthenticatedAsync<CloudSavesResponse>(token, $"{BaseUrl}/cloud-saves");
 
         public static async Task UploadCloudSaveAsync(string token, string filePath, string gameSlug, string label)
         {
             using var content = new MultipartFormDataContent();
             var fileBytes = await File.ReadAllBytesAsync(filePath);
             var fileContent = new ByteArrayContent(fileBytes);
-            fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/zip");
+            fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
             content.Add(fileContent, "file", Path.GetFileName(filePath));
             content.Add(new StringContent(gameSlug), "gameSlug");
             if (!string.IsNullOrEmpty(label))
                 content.Add(new StringContent(label), "label");
 
-            var request = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}/cloud-saves/upload") { Content = content };
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            var response = await _http.SendAsync(request);
-            if (!response.IsSuccessStatusCode)
-                throw new InvalidOperationException(await ExtractErrorAsync(response));
+            await SendAuthenticatedAsync(HttpMethod.Post, token, $"{BaseUrl}/cloud-saves/upload", content);
         }
 
         public static async Task<byte[]> DownloadCloudSaveAsync(string token, int id)
         {
-            var request = new HttpRequestMessage(HttpMethod.Get, $"{BaseUrl}/cloud-saves/{id}/download");
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            var response = await _http.SendAsync(request);
+            var response = await _http.SendAsync(AuthenticatedRequest(HttpMethod.Get, token, $"{BaseUrl}/cloud-saves/{id}/download"));
             if (!response.IsSuccessStatusCode)
-                throw new InvalidOperationException(await ExtractErrorAsync(response));
+            {
+                string json = await response.Content.ReadAsStringAsync();
+                throw new ApiException(response.StatusCode, ExtractErrorMessage(json, response.StatusCode));
+            }
             return await response.Content.ReadAsByteArrayAsync();
         }
 
-        public static async Task DeleteCloudSaveAsync(string token, int id)
-        {
-            var request = new HttpRequestMessage(HttpMethod.Delete, $"{BaseUrl}/cloud-saves/{id}");
-            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-            var response = await _http.SendAsync(request);
-            if (!response.IsSuccessStatusCode)
-                throw new InvalidOperationException(await ExtractErrorAsync(response));
-        }
-
-        private static async Task<string> ExtractErrorAsync(HttpResponseMessage response)
-        {
-            try
-            {
-                string json = await response.Content.ReadAsStringAsync();
-                using var doc = JsonDocument.Parse(json);
-                if (doc.RootElement.TryGetProperty("error", out var err))
-                    return err.GetString();
-            }
-            catch { }
-            return $"Erreur HTTP {(int)response.StatusCode}";
-        }
+        public static Task DeleteCloudSaveAsync(string token, int id)
+            => SendAuthenticatedAsync(HttpMethod.Delete, token, $"{BaseUrl}/cloud-saves/{id}");
     }
 }

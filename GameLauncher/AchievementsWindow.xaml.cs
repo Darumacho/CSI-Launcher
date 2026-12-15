@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
@@ -47,6 +48,11 @@ namespace GameLauncher
                 int totalScore = unlocked.Sum(a => a.PointsValue);
                 SummaryText.Text = $"{unlocked.Count} / {catalog.Count} débloqués · {totalScore} G";
                 StatusText.Text = string.IsNullOrEmpty(username) ? "Connecte-toi pour voir tes succès débloqués." : "";
+            }
+            catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                StatusText.Foreground = Brushes.OrangeRed;
+                StatusText.Text = "Session expirée, reconnecte-toi au launcher.";
             }
             catch (Exception ex)
             {

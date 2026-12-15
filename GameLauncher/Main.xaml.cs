@@ -1303,10 +1303,19 @@ namespace GameLauncher
 
                 CSIWO_StatusText.Text = "";
             }
-            catch (Exception ex)
+            catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                HandleSessionExpired(CSIWO_StatusText);
+            }
+            catch (ApiException ex)
             {
                 CSIWO_StatusText.Foreground = Brushes.OrangeRed;
                 CSIWO_StatusText.Text = $"Erreur de chargement : {ex.Message}";
+            }
+            catch (Exception)
+            {
+                CSIWO_StatusText.Foreground = Brushes.OrangeRed;
+                CSIWO_StatusText.Text = "Erreur de chargement : connexion au serveur impossible.";
             }
         }
 
@@ -1413,6 +1422,10 @@ namespace GameLauncher
                     .Select(m => new CsiwoMessageDisplay(m))
                     .ToList();
             }
+            catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                HandleSessionExpired(CSIWO_StatusText);
+            }
             catch (Exception ex)
             {
                 CSIWO_StatusText.Foreground = Brushes.OrangeRed;
@@ -1433,6 +1446,10 @@ namespace GameLauncher
                 string otherName = _csiwoConversations.FirstOrDefault(c => c.PlayerId == otherId)?.PlayerName
                     ?? CSIWO_ConversationTitleText.Text;
                 await LoadCSIWOConversation(otherId, otherName);
+            }
+            catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                HandleSessionExpired(CSIWO_StatusText);
             }
             catch (Exception ex)
             {
@@ -2005,6 +2022,10 @@ namespace GameLauncher
                 }
                 catch { }
             }
+            catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                HandleSessionExpired(AccountStatusText);
+            }
             catch { }
         }
 
@@ -2085,9 +2106,24 @@ namespace GameLauncher
                 RefreshAccountUI();
                 _ = FetchAndStoreProfile();
             }
-            catch
+            catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                AccountStatusText.Text = ex.Message;
+                AccountStatusText.Foreground = new SolidColorBrush(Colors.OrangeRed);
+            }
+            catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized || ex.StatusCode == HttpStatusCode.NotFound)
             {
                 AccountStatusText.Text = "Identifiant ou mot de passe incorrect.";
+                AccountStatusText.Foreground = new SolidColorBrush(Colors.OrangeRed);
+            }
+            catch (ApiException ex)
+            {
+                AccountStatusText.Text = ex.Message;
+                AccountStatusText.Foreground = new SolidColorBrush(Colors.OrangeRed);
+            }
+            catch
+            {
+                AccountStatusText.Text = "Connexion au serveur impossible.";
                 AccountStatusText.Foreground = new SolidColorBrush(Colors.OrangeRed);
             }
         }
@@ -2097,7 +2133,9 @@ namespace GameLauncher
             Process.Start(new ProcessStartInfo("https://csi-world.xyz/register") { UseShellExecute = true });
         }
 
-        private void AccountLogout_Click(object sender, RoutedEventArgs e)
+        private void AccountLogout_Click(object sender, RoutedEventArgs e) => ClearPlayerSession();
+
+        private void ClearPlayerSession()
         {
             AppSettings.PlayerToken        = null;
             AppSettings.PlayerUsername     = null;
@@ -2112,6 +2150,13 @@ namespace GameLauncher
             AppSettings.PlayerSubscriptionTier  = null;
             DeleteTokenFiles();
             RefreshAccountUI();
+        }
+
+        private void HandleSessionExpired(TextBlock statusText)
+        {
+            ClearPlayerSession();
+            statusText.Foreground = new SolidColorBrush(Colors.OrangeRed);
+            statusText.Text = "Session expirée, reconnecte-toi.";
         }
 
         private static string[] GameExePaths() => new[]
