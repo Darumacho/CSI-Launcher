@@ -37,6 +37,10 @@
     <None Remove="images\CSIWO\premium_tier_gold.png" />
     <None Remove="images\CSIWO\premium_tier_platine.png" />
     <None Remove="images\CSIWO\eloge_money.png" />
+    <None Remove="images\CSIWO\Bank_Menu.png" />
+    <None Remove="images\CSIWO\Gestion_Menu.png" />
+    <None Remove="images\CSIWO\Inventory_Menu.png" />
+    <None Remove="images\CSIWO\Team_Menu.png" />
     <None Remove="images\CSIWO_Button.png" />
     <None Remove="images\OnlineLogo.png" />
     <None Remove="images\BackgroundAurora.jpg" />
@@ -70,6 +74,10 @@
     <Resource Include="images\CSIWO\premium_tier_gold.png" />
     <Resource Include="images\CSIWO\premium_tier_platine.png" />
     <Resource Include="images\CSIWO\eloge_money.png" />
+    <Resource Include="images\CSIWO\Bank_Menu.png" />
+    <Resource Include="images\CSIWO\Gestion_Menu.png" />
+    <Resource Include="images\CSIWO\Inventory_Menu.png" />
+    <Resource Include="images\CSIWO\Team_Menu.png" />
     <Resource Include="images\CSIWO_Button.png" />
     <Resource Include="images\OnlineLogo.png" />
     <Resource Include="images\BackgroundAurora.jpg" />

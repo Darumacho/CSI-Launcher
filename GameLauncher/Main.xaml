@@ -290,6 +290,10 @@
                           Content="Mises à jour automatiques"
                           FontFamily="/CSILauncher;component/fonts/#Eurocentric"
                           FontSize="13" Foreground="White" Margin="0,16,0,0"/>
+                <CheckBox x:Name="ShowCSIWOButtonCheckBox"
+                          Content="Afficher le bouton CSI World Online"
+                          FontFamily="/CSILauncher;component/fonts/#Eurocentric"
+                          FontSize="13" Foreground="White" Margin="0,10,0,0"/>
                 <TextBlock Text="Fond d'écran :"
                            FontFamily="/CSILauncher;component/fonts/#Eurocentric"
                            FontSize="13" Foreground="#AAFFFFFF" Margin="0,16,0,6"/>
@@ -911,6 +915,8 @@
                                             FontFamily="Optimus" FontSize="10" Background="Transparent" Foreground="#99FFFFFF"
                                             BorderBrush="Transparent" Cursor="Hand" Padding="0"/>
                                 </Grid>
+                                <TextBlock DockPanel.Dock="Top" x:Name="CSIWO_NotificationsEmptyText" Text="Aucune notification."
+                                           FontFamily="Optimus" FontSize="11" Foreground="#77FFFFFF" Margin="0,4,0,4" Visibility="Collapsed"/>
                                 <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="380">
                                     <ItemsControl x:Name="CSIWO_NotificationsList">
                                         <ItemsControl.ItemTemplate>
@@ -938,15 +944,13 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- Content: 2x2-ish dashboard, all sections visible at once. Free-scrolling page
-                         (rather than each module fighting for a fixed share of the height) so expanded
-                         character cards etc. are never clipped. -->
-                    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <Grid>
+                    <!-- Content: 2x2-ish dashboard. Top/bottom rows split the available height evenly;
+                         each section scrolls internally instead of the whole page scrolling. -->
+                    <Grid Grid.Row="0">
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
                             <RowDefinition Height="20"/>
-                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
                         <!-- Top row: Personnages | Inventaire -->
@@ -959,11 +963,33 @@
 
                             <Border Grid.Column="0" x:Name="CSIWO_CharactersSection" Background="#BB000000" CornerRadius="6" Padding="14">
                             <DockPanel>
-                                <TextBlock DockPanel.Dock="Top" Text="Personnages" FontFamily="Optimus" FontSize="16"
-                                           Foreground="#AAFFFFFF" Margin="0,0,0,10"/>
+                                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                                    <Image Source="images/CSIWO/Team_Menu.png" Width="20" Height="20" Margin="0,0,8,0"
+                                           RenderOptions.BitmapScalingMode="HighQuality"/>
+                                    <TextBlock Text="Personnages" FontFamily="/CSILauncher;component/fonts/#Eurocentric" FontSize="16" Foreground="White"/>
+                                </StackPanel>
+                                <TextBlock DockPanel.Dock="Top" x:Name="CSIWO_CharactersEmptyText" Text="Aucun personnage pour l'instant."
+                                           FontFamily="Optimus" FontSize="12" Foreground="#77FFFFFF" Margin="0,0,0,10" Visibility="Collapsed"/>
                                 <ListBox x:Name="CSIWO_CharactersList" Background="Transparent" BorderThickness="0"
                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                          VirtualizingPanel.IsVirtualizing="False">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="Background" Value="Transparent"/>
+                                            <Setter Property="BorderBrush" Value="Transparent"/>
+                                            <Setter Property="Padding" Value="0"/>
+                                            <Setter Property="Margin" Value="0"/>
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <ContentPresenter/>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
                                             <Border Background="#22FFFFFF" CornerRadius="4" Padding="10,8" Margin="0,0,0,6">
@@ -1093,8 +1119,14 @@
 
                             <Border Grid.Column="2" x:Name="CSIWO_InventorySection" Background="#BB000000" CornerRadius="6" Padding="14">
                                 <DockPanel>
-                                    <TextBlock DockPanel.Dock="Top" x:Name="CSIWO_InventoryHeaderText" Text="Inventaire" FontFamily="Optimus" FontSize="16"
-                                               Foreground="#AAFFFFFF" Margin="0,0,0,10"/>
+                                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                                        <Image Source="images/CSIWO/Inventory_Menu.png" Width="20" Height="20" Margin="0,0,8,0"
+                                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                                        <TextBlock x:Name="CSIWO_InventoryHeaderText" Text="Inventaire" FontFamily="/CSILauncher;component/fonts/#Eurocentric" FontSize="16"
+                                                   Foreground="White"/>
+                                    </StackPanel>
+                                    <TextBlock DockPanel.Dock="Top" x:Name="CSIWO_InventoryEmptyText" Text="Inventaire vide."
+                                               FontFamily="Optimus" FontSize="12" Foreground="#77FFFFFF" Margin="0,0,0,10" Visibility="Collapsed"/>
                                     <ListBox x:Name="CSIWO_InventoryList" Background="Transparent" BorderThickness="0"
                                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                              ItemTemplate="{StaticResource CSIWOItemTemplate}"/>
@@ -1119,7 +1151,11 @@
 
                                 <Border Grid.Row="0" Background="#BB000000" CornerRadius="6" Padding="10,8">
                                     <StackPanel>
-                                        <TextBlock Text="Banque" FontFamily="Optimus" FontSize="13" Foreground="#AAFFFFFF" Margin="0,0,0,4"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                            <Image Source="images/CSIWO/Bank_Menu.png" Width="16" Height="16" Margin="0,0,6,0"
+                                                   RenderOptions.BitmapScalingMode="HighQuality"/>
+                                            <TextBlock Text="Banque" FontFamily="/CSILauncher;component/fonts/#Eurocentric" FontSize="13" Foreground="White"/>
+                                        </StackPanel>
                                         <TextBlock x:Name="CSIWO_BankSummaryText" FontFamily="Optimus" FontSize="11"
                                                    Foreground="White" TextWrapping="Wrap"/>
                                     </StackPanel>
@@ -1127,8 +1163,10 @@
 
                                 <Border Grid.Row="2" Background="#BB000000" CornerRadius="6" Padding="14">
                                     <DockPanel>
-                                        <TextBlock DockPanel.Dock="Top" x:Name="CSIWO_VaultHeaderText" Text="Coffre-fort" FontFamily="Optimus" FontSize="16"
-                                                   Foreground="#AAFFFFFF" Margin="0,0,0,10"/>
+                                        <TextBlock DockPanel.Dock="Top" x:Name="CSIWO_VaultHeaderText" Text="Coffre-fort" FontFamily="/CSILauncher;component/fonts/#Eurocentric" FontSize="16"
+                                                   Foreground="White" Margin="0,0,0,10"/>
+                                        <TextBlock DockPanel.Dock="Top" x:Name="CSIWO_VaultEmptyText" Text="Coffre-fort vide."
+                                                   FontFamily="Optimus" FontSize="12" Foreground="#77FFFFFF" Margin="0,0,0,10" Visibility="Collapsed"/>
                                         <ListBox x:Name="CSIWO_VaultList" Background="Transparent" BorderThickness="0"
                                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                                  ItemTemplate="{StaticResource CSIWOItemTemplate}"/>
@@ -1147,8 +1185,11 @@
                                     </Grid.ColumnDefinitions>
 
                                     <DockPanel Grid.Column="0">
-                                        <TextBlock DockPanel.Dock="Top" Text="Conversations" FontFamily="Optimus" FontSize="16"
-                                                   Foreground="#AAFFFFFF" Margin="0,0,0,10"/>
+                                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                                            <Image Source="images/CSIWO/Gestion_Menu.png" Width="20" Height="20" Margin="0,0,8,0"
+                                                   RenderOptions.BitmapScalingMode="HighQuality"/>
+                                            <TextBlock Text="Conversations" FontFamily="/CSILauncher;component/fonts/#Eurocentric" FontSize="16" Foreground="White"/>
+                                        </StackPanel>
                                         <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
                                             <TextBox x:Name="CSIWO_NewMessageUsernameBox" FontSize="11" Padding="6"
                                                      Background="#22FFFFFF" Foreground="White" BorderBrush="#545ba8" BorderThickness="1"
@@ -1185,6 +1226,8 @@
                                                 </Border>
                                             </Popup>
                                         </Grid>
+                                        <TextBlock DockPanel.Dock="Top" x:Name="CSIWO_ConversationsEmptyText" Text="Aucune conversation."
+                                                   FontFamily="Optimus" FontSize="12" Foreground="#77FFFFFF" Margin="0,0,0,10" Visibility="Collapsed"/>
                                         <ListBox x:Name="CSIWO_ConversationsList" Background="Transparent" BorderThickness="0"
                                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                                  SelectionChanged="CSIWOConversation_SelectionChanged">
@@ -1210,8 +1253,8 @@
                                     <Rectangle Grid.Column="2" Fill="#33FFFFFF"/>
 
                                     <DockPanel Grid.Column="4">
-                                        <TextBlock DockPanel.Dock="Top" x:Name="CSIWO_ConversationTitleText" FontFamily="Optimus" FontSize="16"
-                                                   Foreground="#AAFFFFFF" Margin="0,0,0,10"/>
+                                        <TextBlock DockPanel.Dock="Top" x:Name="CSIWO_ConversationTitleText" FontFamily="/CSILauncher;component/fonts/#Eurocentric" FontSize="16"
+                                                   Foreground="White" Margin="0,0,0,10"/>
                                         <Grid DockPanel.Dock="Bottom" Margin="0,10,0,0">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
@@ -1225,7 +1268,7 @@
                                                     Height="30" Padding="14,0" FontFamily="Optimus" FontSize="12"
                                                     Background="#545ba8" Foreground="White" BorderBrush="Transparent"/>
                                         </Grid>
-                                        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="420">
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto">
                                             <ItemsControl x:Name="CSIWO_MessagesHistoryList">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
@@ -1248,7 +1291,6 @@
                             </Border>
                     </Grid>
                     </Grid>
-                    </ScrollViewer>
 
                     <TextBlock Grid.Row="1" x:Name="CSIWO_StatusText" FontFamily="Optimus" FontSize="12"
                                Foreground="White" TextWrapping="Wrap" Margin="0,12,0,0"/>

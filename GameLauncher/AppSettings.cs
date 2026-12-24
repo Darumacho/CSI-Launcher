@@ -132,6 +132,17 @@ namespace GameLauncher
             set => Set("auto_update", value ? "true" : "false");
         }
 
+        public static bool ShowCSIWOButton
+        {
+            get
+            {
+                if (Values.TryGetValue("show_csiwo_button", out string val))
+                    return val != "false";
+                return true;
+            }
+            set => Set("show_csiwo_button", value ? "true" : "false");
+        }
+
         public static string PlayerToken
         {
             get => Values.TryGetValue("player_token", out string v) ? v : null;

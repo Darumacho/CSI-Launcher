@@ -40,6 +40,8 @@ namespace GameLauncher
         {
             InstallPathBox.Text = AppSettings.InstallPath;
             AutoUpdateCheckBox.IsChecked = AppSettings.AutoUpdate;
+            ShowCSIWOButtonCheckBox.IsChecked = AppSettings.ShowCSIWOButton;
+            ApplyCSIWOButtonVisibility();
             ApplyBackground(AppSettings.Background);
             foreach (ComboBoxItem item in BackgroundComboBox.Items)
                 if ((string)item.Tag == AppSettings.Background) { BackgroundComboBox.SelectedItem = item; break; }
@@ -1110,6 +1112,8 @@ namespace GameLauncher
         {
             AppSettings.InstallPath = InstallPathBox.Text;
             AppSettings.AutoUpdate  = AutoUpdateCheckBox.IsChecked == true;
+            AppSettings.ShowCSIWOButton = ShowCSIWOButtonCheckBox.IsChecked == true;
+            ApplyCSIWOButtonVisibility();
             if (BackgroundComboBox.SelectedItem is ComboBoxItem selected)
             {
                 AppSettings.Background = (string)selected.Tag;
@@ -1117,6 +1121,11 @@ namespace GameLauncher
             }
             SettingsPanelBorder.Visibility = Visibility.Collapsed;
             SettingsColumn.Width = new GridLength(0);
+        }
+
+        private void ApplyCSIWOButtonVisibility()
+        {
+            CSIWOSidebarButton.Visibility = AppSettings.ShowCSIWOButton ? Visibility.Visible : Visibility.Collapsed;
         }
 
         // ─── Folder buttons ──────────────────────────────────────────────────────
@@ -1276,17 +1285,21 @@ namespace GameLauncher
                 var detailTasks = characters.ToDictionary(c => c.Id, c => GetCharacterDetailSafe(token, c.Id));
                 await Task.WhenAll(detailTasks.Values);
 
-                CSIWO_CharactersList.ItemsSource = characters
+                var characterDisplays = characters
                     .Select(c => new CsiwoCharacterDisplay(c, detailTasks[c.Id].Result, CSIWOBarMaxWidth))
                     .ToList();
+                CSIWO_CharactersList.ItemsSource = characterDisplays;
+                CSIWO_CharactersEmptyText.Visibility = characterDisplays.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
                 var inventory = inventoryTask.Result;
-                CSIWO_InventoryList.ItemsSource = inventory.Items.Select(i => new CsiwoInventoryDisplay(i)).ToList();
-                CSIWO_InventoryHeaderText.Text = $"Inventaire — {inventory.UsedSlots} / {inventory.InventoryLimit}";
+                var inventoryDisplays = inventory.Items.Select(i => new CsiwoInventoryDisplay(i)).ToList();
+                CSIWO_InventoryList.ItemsSource = inventoryDisplays;
+                CSIWO_InventoryEmptyText.Visibility = inventoryDisplays.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
                 var vault = vaultTask.Result;
-                CSIWO_VaultList.ItemsSource = vault.Items.Select(i => new CsiwoInventoryDisplay(i)).ToList();
-                CSIWO_VaultHeaderText.Text = $"Coffre-fort — {vault.UsedSlots} / {vault.VaultLimit}";
+                var vaultDisplays = vault.Items.Select(i => new CsiwoInventoryDisplay(i)).ToList();
+                CSIWO_VaultList.ItemsSource = vaultDisplays;
+                CSIWO_VaultEmptyText.Visibility = vaultDisplays.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
                 var bank = bankTask.Result;
                 CSIWO_BankSummaryText.Text =
@@ -1295,9 +1308,11 @@ namespace GameLauncher
                     (bank.CanDeposit ? "" : " · Dépôt fermé");
 
                 _csiwoConversations = messagesTask.Result;
-                CSIWO_ConversationsList.ItemsSource = _csiwoConversations
+                var conversationDisplays = _csiwoConversations
                     .Select(c => new CsiwoConversationDisplay(c))
                     .ToList();
+                CSIWO_ConversationsList.ItemsSource = conversationDisplays;
+                CSIWO_ConversationsEmptyText.Visibility = conversationDisplays.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
                 UpdateCSIWONotifications(notificationsTask.Result);
 
@@ -1322,7 +1337,9 @@ namespace GameLauncher
         private void UpdateCSIWONotifications(NotificationsResponse response)
         {
             var notifications = response?.Notifications ?? new List<NotificationEntry>();
-            CSIWO_NotificationsList.ItemsSource = notifications.Select(n => new CsiwoNotificationDisplay(n)).ToList();
+            var notificationDisplays = notifications.Select(n => new CsiwoNotificationDisplay(n)).ToList();
+            CSIWO_NotificationsList.ItemsSource = notificationDisplays;
+            CSIWO_NotificationsEmptyText.Visibility = notificationDisplays.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
             int unread = response?.Unread ?? 0;
             CSIWO_NotificationBadge.Visibility = unread > 0 ? Visibility.Visible : Visibility.Collapsed;
